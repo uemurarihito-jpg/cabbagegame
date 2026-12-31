@@ -19,9 +19,12 @@
 </div>
 <div class="overlay" id="start"><div class="modal"><div style="font-size:48px">🥬🍳</div><h1>キャベツステーキ工房</h1><p>小さな厨房から、最高の一皿を。<br>キャベツを切って、じっくり焼いて、味付けして提供しよう！</p><p class="small">スマホ対応3D料理ゲーム / キッチンアップデート 1.1</p><button class="action green" id="startBtn">厨房に入る！</button></div></div>
 <div class="overlay hidden" id="result"><div class="modal"><div style="font-size:42px">🍽️</div><h1 id="resultTitle">できあがり！</h1><p id="resultText"></p><button class="action green" id="again">もう一皿作る</button></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const mount=document.querySelector('#game');const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8ad);scene.fog=new THREE.Fog(0x9bb8ad,11,24);
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(6.8,6.1,9.2);camera.lookAt(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
@@ -62,7 +65,7 @@ $('musicToggle').onclick=()=>{if(bgmOn)stopBgm();else{if(bgmMaster)bgmMaster.gai
 \n
 // Original short cooking sound effects
 function sfx(kind){try{if(!bgmCtx){bgmCtx=new(window.AudioContext||window.webkitAudioContext)();bgmMaster=bgmCtx.createGain();bgmMaster.gain.value=.65;bgmMaster.connect(bgmCtx.destination)}bgmCtx.resume();const t=bgmCtx.currentTime;const beep=(freq,dur,wave='sine',vol=.06,slide=0)=>{const o=bgmCtx.createOscillator(),g=bgmCtx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(bgmMaster||bgmCtx.destination);o.start(t);o.stop(t+dur+.02)};if(kind==='cut'){beep(520,.055,'square',.045,-210);beep(170,.075,'triangle',.05,-50)}else if(kind==='cook'){beep(115,.22,'sawtooth',.035,80);const n=bgmCtx.createBuffer(1,bgmCtx.sampleRate*.32,bgmCtx.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,1.5);const src=bgmCtx.createBufferSource(),g=bgmCtx.createGain(),f=bgmCtx.createBiquadFilter();src.buffer=n;f.type='lowpass';f.frequency.value=1250;g.gain.value=.075;src.connect(f);f.connect(g);g.connect(bgmMaster||bgmCtx.destination);src.start(t)}else if(kind==='season'){beep(880,.09,'sine',.04);beep(1175,.14,'sine',.035);beep(1480,.18,'sine',.025)}else if(kind==='serve'){beep(523,.12,'sine',.05);setTimeout(()=>beep(659,.12,'sine',.05),100);setTimeout(()=>beep(784,.22,'sine',.05),200)}}catch(e){/* Audio unavailable: continue silently. */}}
-\nlet drag=false,px=0,py=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){camera.position.x+=(px-e.clientX)*.012;camera.position.y=Math.max(3.8,Math.min(9,camera.position.y+(e.clientY-py)*.012));camera.lookAt(0,1,0);px=e.clientX;py=e.clientY}});
+let drag=false,px=0,py=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){camera.position.x+=(px-e.clientX)*.012;camera.position.y=Math.max(3.8,Math.min(9,camera.position.y+(e.clientY-py)*.012));camera.lookAt(0,1,0);px=e.clientX;py=e.clientY}});
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.04,(t-last)/1000||0);last=t;if(phase===2){anim+=dt;cabbage.rotation.y=Math.sin(t*.001)*.025;panBase.material.emissive=new THREE.Color(0x351009);panBase.material.emissiveIntensity=.2+Math.sin(t*.006)*.12;pan.position.y=1.55+Math.sin(t*.012)*.018}else{pan.position.y=1.55;panBase.material.emissiveIntensity=0}renderer.render(scene,camera)}loop(0);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
