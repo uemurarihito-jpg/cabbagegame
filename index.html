@@ -47,7 +47,7 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;background:radi
 <div id="game"></div>
 <div id="hud">
  <div class="top"><div class="panel"><div class="brand">🥬 キャベツステーキ工房</div><div class="sub" id="phase">仕込みを始めよう</div></div><div class="stats"><div class="panel stat">コイン<b id="coins">0</b></div><div class="panel stat">評価<b id="stars">★ ★ ★</b></div></div></div>
- <button class="music-toggle" id="musicToggle">♫ BGM OFF</button><button class="voice-toggle" id="voiceToggle">🗣️ ボイス ON</button>
+ <button class="music-toggle" id="musicToggle">♫ BGM＋歌声 OFF</button><button class="voice-toggle" id="voiceToggle">🗣️ ボイス ON</button>
  <div id="message"></div><div id="interactHint">厨房を歩いて探検しよう！</div><div id="walkPad"><div id="walkKnob"></div><div id="walkLabel">移動</div></div>
  <div class="meter"><label id="meterLabel">焼き加減</label><div class="track"><div class="fill" id="fill"></div></div><div class="hint" id="hint">キャベツを切ろう！</div></div>
  <div class="bottom"><button class="action green" id="cut">🔪 切る</button><button class="action" id="cook">🍳 焼く</button><button class="action blue" id="season">🧂 味付け</button><button class="action" id="serve">🍽️ 提供</button></div>
@@ -141,6 +141,20 @@ function bgmVoice(freq,t,d,wave,vol,filter=12000){
  g.gain.setValueAtTime(vol,t+Math.max(.025,d*.65));g.gain.exponentialRampToValueAtTime(.0001,t+d);
  o.connect(f);f.connect(g);g.connect(bgmMaster);o.start(t);o.stop(t+d+.04);
 }
+// Original wordless choir layer: soft synthesized "ah" vocals (no external/copyrighted audio)
+function bgmChoirNote(midi,t,d,vol=.018){
+ const o=bgmCtx.createOscillator(),main=bgmCtx.createGain();
+ const f1=bgmCtx.createBiquadFilter(),f2=bgmCtx.createBiquadFilter();
+ o.type='sawtooth';o.frequency.setValueAtTime(bgmNote(midi),t);
+ f1.type='bandpass';f1.frequency.value=850;f1.Q.value=.8;
+ f2.type='bandpass';f2.frequency.value=1250;f2.Q.value=.7;
+ main.gain.setValueAtTime(.0001,t);
+ main.gain.linearRampToValueAtTime(vol,t+.12);
+ main.gain.setValueAtTime(vol,t+Math.max(.14,d-.16));
+ main.gain.linearRampToValueAtTime(.0001,t+d);
+ o.connect(f1);f1.connect(f2);f2.connect(main);main.connect(bgmMaster);
+ o.start(t);o.stop(t+d+.03);
+}
 function bgmKick(t){
  const o=bgmCtx.createOscillator(),g=bgmCtx.createGain();o.type='sine';
  o.frequency.setValueAtTime(145,t);o.frequency.exponentialRampToValueAtTime(42,t+.16);
@@ -175,13 +189,21 @@ function bgmSchedule(){
   const n=leadPattern[(bgmBar*4+i)%leadPattern.length];
   bgmVoice(bgmNote(n),t+i*.5+.02,.34,'sawtooth',.022,3400);
  }
+ // Airy three-part choir singing a wordless "ah" melody in harmony
+ const choirLine=[62,65,69,72,69,65,67,69];
+ for(let i=0;i<4;i++){
+  const n=choirLine[(bgmBar*2+i)%choirLine.length],ct=t+i*.5;
+  bgmChoirNote(n,ct,.62,.016);
+  bgmChoirNote(n+7,ct,.58,.010);
+  if(i%2===0)bgmChoirNote(n+12,ct,.56,.007);
+ }
  // Every fourth bar gets a little rising sparkle
  if(bgmBar%4===3){[0,2,4,7].forEach((v,i)=>bgmVoice(bgmNote(86+v),t+1.35+i*.12,.22,'sine',.018,6000))}
  bgmBar++;
 }
 function startBgm(){
  if(!bgmCtx){bgmCtx=new(window.AudioContext||window.webkitAudioContext)();bgmMaster=bgmCtx.createGain();bgmMaster.gain.value=.58;bgmMaster.connect(bgmCtx.destination)}
- bgmCtx.resume();if(bgmOn)return;bgmOn=true;bgmSchedule();bgmTimer=setInterval(bgmSchedule,2000);$('musicToggle').textContent='♫ BGM ON';
+ bgmCtx.resume();if(bgmOn)return;bgmOn=true;bgmSchedule();bgmTimer=setInterval(bgmSchedule,2000);$('musicToggle').textContent='♫ BGM＋歌声 ON';
 }
 function stopBgm(){bgmOn=false;clearInterval(bgmTimer);if(bgmMaster)bgmMaster.gain.setTargetAtTime(.0001,bgmCtx.currentTime,.08);$('musicToggle').textContent='♫ BGM OFF'}
 $('musicToggle').onclick=()=>{if(bgmOn)stopBgm();else{if(bgmMaster)bgmMaster.gain.setTargetAtTime(.58,bgmCtx.currentTime,.08);startBgm()}};
