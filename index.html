@@ -128,15 +128,62 @@ $('serve').onclick=()=>{sfx('serve');const score=heat>=70&&heat<=88&&seasoned?3:
 $('again').onclick=()=>{phase=0;cutCount=0;heat=0;seasoned=false;cabbage.clear();cabbage.position.set(-.15,1.5,.15);cabbageLeaves.length=0;const freshCore=new THREE.Mesh(new THREE.SphereGeometry(.43,28,20),mat(0xdfe8a4,.9));freshCore.scale.set(1,.72,1);cabbage.add(freshCore);for(let layer=0;layer<3;layer++)for(let i=0;i<9;i++)makeCabbageLeaf(i*Math.PI*2/9+layer*.24,layer,i+layer*3);const freshStem=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.22,16),mat(0xe8e8b0));freshStem.position.y=-.06;cabbage.add(freshStem);$('result').classList.add('hidden');status();msg('新しいキャベツを用意したよ！')};
 $('startBtn').onclick=()=>{$('start').classList.add('hidden');playing=true;try{startBgm()}catch(e){console.warn('BGM unavailable; continuing silently',e)}msg('まずはキャベツを5回切ろう！');status()};status();$('coins').textContent=coins;
 
-// Original synthesized kitchen BGM
+// CINEMATIC KITCHEN BGM — original electronic/funk soundtrack
 let bgmCtx=null,bgmMaster=null,bgmTimer=null,bgmOn=false,bgmBar=0;
-const chords=[[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,59]],melody=[64,67,71,74,71,67,69,72];
-function bgmTone(freq,t,d,type,vol){const o=bgmCtx.createOscillator(),g=bgmCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(bgmMaster);o.start(t);o.stop(t+d+.03)}
+const progressions=[[50,57,62,65],[46,53,58,62],[41,48,53,57],[48,55,60,64]];
+const leadPattern=[74,77,81,84,81,77,79,81,84,86,84,81,79,77,74,77];
 function bgmNote(n){return 440*Math.pow(2,(n-69)/12)}
-function bgmSchedule(){if(!bgmOn)return;const t=bgmCtx.currentTime+.08,chord=chords[bgmBar%4];chord.forEach(n=>bgmTone(bgmNote(n),t,1.8,'sine',.016));for(let b=0;b<4;b++){bgmTone(bgmNote(chord[0]-12),t+b*.5,.2,'triangle',.045);bgmTone(bgmNote(chord[2]+12),t+b*.5+.25,.12,'sine',.016)}melody.forEach((n,i)=>bgmTone(bgmNote(n),t+i*.25,.2,'triangle',.026));bgmBar++}
-function startBgm(){if(!bgmCtx){bgmCtx=new(window.AudioContext||window.webkitAudioContext)();bgmMaster=bgmCtx.createGain();bgmMaster.gain.value=.65;bgmMaster.connect(bgmCtx.destination)}bgmCtx.resume();if(bgmOn)return;bgmOn=true;bgmSchedule();bgmTimer=setInterval(bgmSchedule,2000);$('musicToggle').textContent='♫ BGM ON'}
+function bgmVoice(freq,t,d,wave,vol,filter=12000){
+ const o=bgmCtx.createOscillator(),g=bgmCtx.createGain(),f=bgmCtx.createBiquadFilter();
+ o.type=wave;o.frequency.setValueAtTime(freq,t);f.type='lowpass';f.frequency.setValueAtTime(filter,t);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.018);
+ g.gain.setValueAtTime(vol,t+Math.max(.025,d*.65));g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(f);f.connect(g);g.connect(bgmMaster);o.start(t);o.stop(t+d+.04);
+}
+function bgmKick(t){
+ const o=bgmCtx.createOscillator(),g=bgmCtx.createGain();o.type='sine';
+ o.frequency.setValueAtTime(145,t);o.frequency.exponentialRampToValueAtTime(42,t+.16);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.23,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.2);
+ o.connect(g);g.connect(bgmMaster);o.start(t);o.stop(t+.22);
+}
+function bgmNoise(t,d,vol,high=9000){
+ const n=bgmCtx.createBuffer(1,Math.floor(bgmCtx.sampleRate*d),bgmCtx.sampleRate),a=n.getChannelData(0);
+ for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+ const src=bgmCtx.createBufferSource(),f=bgmCtx.createBiquadFilter(),g=bgmCtx.createGain();
+ src.buffer=n;f.type='highpass';f.frequency.value=high;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ src.connect(f);f.connect(g);g.connect(bgmMaster);src.start(t);src.stop(t+d);
+}
+function bgmSchedule(){
+ if(!bgmOn)return;
+ const t=bgmCtx.currentTime+.06,ch=progressions[bgmBar%4],beat=.5;
+ // Wide, warm chord bed
+ ch.forEach((n,i)=>{bgmVoice(bgmNote(n),t,1.92,'sawtooth',.012,1500);bgmVoice(bgmNote(n+12),t,1.85,'triangle',.008,2600)});
+ // Deep syncopated bass and punchy four-on-the-floor groove
+ for(let b=0;b<4;b++){
+  bgmKick(t+b*beat);
+  bgmVoice(bgmNote(ch[0]-12),t+b*beat+.02,.32,'sawtooth',.075,520);
+  bgmNoise(t+b*beat+.25,.055,.018,6500);
+ }
+ bgmNoise(t+beat,.13,.055,1800);bgmNoise(t+beat*3,.13,.055,1800);
+ // Bright, quick arpeggio and a memorable melodic hook
+ for(let i=0;i<8;i++){
+  const n=ch[[0,1,2,3,2,1,2,3][i]]+24;
+  bgmVoice(bgmNote(n),t+i*.25,.19,'triangle',.027,5200);
+ }
+ for(let i=0;i<4;i++){
+  const n=leadPattern[(bgmBar*4+i)%leadPattern.length];
+  bgmVoice(bgmNote(n),t+i*.5+.02,.34,'sawtooth',.022,3400);
+ }
+ // Every fourth bar gets a little rising sparkle
+ if(bgmBar%4===3){[0,2,4,7].forEach((v,i)=>bgmVoice(bgmNote(86+v),t+1.35+i*.12,.22,'sine',.018,6000))}
+ bgmBar++;
+}
+function startBgm(){
+ if(!bgmCtx){bgmCtx=new(window.AudioContext||window.webkitAudioContext)();bgmMaster=bgmCtx.createGain();bgmMaster.gain.value=.58;bgmMaster.connect(bgmCtx.destination)}
+ bgmCtx.resume();if(bgmOn)return;bgmOn=true;bgmSchedule();bgmTimer=setInterval(bgmSchedule,2000);$('musicToggle').textContent='♫ BGM ON';
+}
 function stopBgm(){bgmOn=false;clearInterval(bgmTimer);if(bgmMaster)bgmMaster.gain.setTargetAtTime(.0001,bgmCtx.currentTime,.08);$('musicToggle').textContent='♫ BGM OFF'}
-$('musicToggle').onclick=()=>{if(bgmOn)stopBgm();else{if(bgmMaster)bgmMaster.gain.setTargetAtTime(.65,bgmCtx.currentTime,.08);startBgm()}};
+$('musicToggle').onclick=()=>{if(bgmOn)stopBgm();else{if(bgmMaster)bgmMaster.gain.setTargetAtTime(.58,bgmCtx.currentTime,.08);startBgm()}};
 
 // Original short cooking sound effects
 function sfx(kind){try{if(!bgmCtx){bgmCtx=new(window.AudioContext||window.webkitAudioContext)();bgmMaster=bgmCtx.createGain();bgmMaster.gain.value=.65;bgmMaster.connect(bgmCtx.destination)}bgmCtx.resume();const t=bgmCtx.currentTime;const beep=(freq,dur,wave='sine',vol=.06,slide=0)=>{const o=bgmCtx.createOscillator(),g=bgmCtx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(bgmMaster||bgmCtx.destination);o.start(t);o.stop(t+dur+.02)};if(kind==='cut'){beep(520,.055,'square',.045,-210);beep(170,.075,'triangle',.05,-50)}else if(kind==='cook'){beep(115,.22,'sawtooth',.035,80);const n=bgmCtx.createBuffer(1,bgmCtx.sampleRate*.32,bgmCtx.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,1.5);const src=bgmCtx.createBufferSource(),g=bgmCtx.createGain(),f=bgmCtx.createBiquadFilter();src.buffer=n;f.type='lowpass';f.frequency.value=1250;g.gain.value=.075;src.connect(f);f.connect(g);g.connect(bgmMaster||bgmCtx.destination);src.start(t)}else if(kind==='season'){beep(880,.09,'sine',.04);beep(1175,.14,'sine',.035);beep(1480,.18,'sine',.025)}else if(kind==='serve'){beep(523,.12,'sine',.05);setTimeout(()=>beep(659,.12,'sine',.05),100);setTimeout(()=>beep(784,.22,'sine',.05),200)}}catch(e){/* Audio unavailable: continue silently. */}}
